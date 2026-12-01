@@ -105,9 +105,7 @@ class Board:
         if move.start_pos is not None:
             start_row = move.start_pos[0] if move.start_pos[0]>=0 else None
             start_col = move.start_pos[1] if move.start_pos[1]>=0 else None
-        if move.is_check or move.is_mate:
-            if not move.piece.can_attack(tuple([k for k in pieces if isinstance(k,King)][0].position)):
-                return False
+
 
 
         for p in pieces:
@@ -182,7 +180,7 @@ class Board:
             for point in way[:-1]:
                 if self.board[point[0]][point[1]].is_piece():
                     return CanTakeStatus.CANNOT_TAKE
-            if (way[-1][0],way[-1][1],attacking_piece.color) in self.en_passant_candidates:
+            if (way[-1][0],way[-1][1],attacking_piece.color) in self.en_passant_candidates and isinstance(attacking_piece,Pawn):
                 return CanTakeStatus.EN_PASSANT
             if not self.board[way[-1][0]][way[-1][1]].is_piece() or self.board[way[-1][0]][way[-1][1]].color == attacking_piece.color:
                 return CanTakeStatus.CANNOT_TAKE
@@ -199,7 +197,7 @@ class Board:
                 self.board[finito[0]-1][finito[1]] = Piece((finito[0]-1,finito[1]))
             else:
                 removed = self.board[finito[0]+1][finito[1]]
-                self.board[finito[0] - 1][finito[1]] = Piece((finito[0] - 1, finito[1]))
+                self.board[finito[0] + 1][finito[1]] = Piece((finito[0] + 1, finito[1]))
         if removed.color == "white":
             self.white_pieces.remove(removed)
         elif removed.color == "black":
@@ -208,70 +206,43 @@ class Board:
         self.move(attacking_piece,finito)
 
     def check_castle_moves(self,color:str,is_king_side:bool)->bool:
-        rookmoved: bool = True
-        toiterate=[]
-        if color == "white":
-            toiterate = self.white_pieces
-        elif color=="black":
-            toiterate = self.black_pieces
 
-        for rk in [p for p in toiterate if (isinstance(p,King) or isinstance(p,Rook)) ]:
+        line = self.back_rank(color)
+        rook = self.board[line][7 if is_king_side else 0]
+        king = self.board[line][4]
+        return ((isinstance(king,King)) and not king.has_moved) and (isinstance(rook,Rook) and not rook.has_moved)
 
-            if isinstance(rk,King):
-                if rk.has_moved:
-                    return False
-            elif isinstance(rk,Rook):
-                if rk.position ==[0,7 if is_king_side else 0]:
-                    if not rk.has_moved:
-                        rookmoved = True
-                    else:
-                        rookmoved = False
-        return rookmoved
-
-    def get_board_string(self,color):
+    def get_board_string(self,color:str):
         # ANSI Color Codes
         BG_LIGHT = "\033[47m"  # White/Light Gray background
         BG_DARK = "\033[100m"  # Dark Gray background
         TEXT_BLACK = "\033[30m"  # Forces piece color to be visible
         RESET = "\033[0m"  # Resets formatting to terminal default
-
+        ranks = range(7, -1, -1) if color == "white" else range(8)
+        files = range(8) if color == "white" else range(7, -1, -1)
         pieces = {
             'K': '♔', 'Q': '♕', 'R': '♖', 'B': '♗', 'N': '♘', 'P': '♙',
             'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟',
             '.': ' '
         }
 
-        result = "\n   a b c d  e f g h\n  +================+\n"
-        if color=="white":
-            for rank_idx in range(7,-1,-1):
-                rank_label = rank_idx+1
-                result+=(str(rank_label)+" |")
-                for file_idx in range(8):
-                    piece = self.board[rank_idx][file_idx]
-                    piece_char = str(piece).upper() if piece.color == "white" else str(piece).lower() if piece.color=="black"else "."
-                    symbol = pieces.get(piece_char, " ")
-                    if (rank_idx + file_idx) % 2 == 0:
-                        bg_color = BG_LIGHT
-                    else:
-                        bg_color = BG_DARK
-                    result += f"{bg_color}{TEXT_BLACK}{symbol} {RESET}"
-                result +=f"| {rank_label}\n"
-            result+= "  +================+\n   a b c d  e f g h\n"
-        elif color=="black":
-            for rank_idx in range(0,8):
-                rank_label = rank_idx+1
-                result+=(str(rank_label)+" |")
-                for file_idx in range(8):
-                    piece = self.board[rank_idx][file_idx]
-                    piece_char = str(piece).upper() if piece.color == "white" else str(piece).lower() if piece.color=="black"else "."
-                    symbol = pieces.get(piece_char, " ")
-                    if (rank_idx + file_idx) % 2 == 0:
-                        bg_color = BG_LIGHT
-                    else:
-                        bg_color = BG_DARK
-                    result += f"{bg_color}{TEXT_BLACK}{symbol} {RESET}"
-                result +=f"| {rank_label}\n"
-            result+= "  +================+\n   a b c d  e f g h\n"
+        result = "\n   a b c d  e f g h\n  +================+\n" if color=="white" else "\n   h g f e  d c b a\n  +================+\n"
+
+        for rank_idx in ranks:
+            rank_label = rank_idx+1
+            result+=(str(rank_label)+" |")
+            for file_idx in files:
+                piece = self.board[rank_idx][file_idx]
+                piece_char = str(piece).upper() if piece.color == "white" else str(piece).lower() if piece.color=="black"else "."
+                symbol = pieces.get(piece_char, " ")
+                if (rank_idx + file_idx) % 2 == 0:
+                    bg_color = BG_LIGHT
+                else:
+                    bg_color = BG_DARK
+                result += f"{bg_color}{TEXT_BLACK}{symbol} {RESET}"
+            result +=f"| {rank_label}\n"
+        result+= "  +================+\n   a b c d  e f g h\n" if color =="white" else  "  +================+\n   h g f e  d c b a\n"
+
 
         return result
 

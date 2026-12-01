@@ -20,26 +20,7 @@ class TerminalChessClientApplication:
         logger = Logger()
         whitecontroller = Controller (moveparser,board,"white",logger)
         blackcontroller = Controller (moveparser,board,"black",logger)
-        while True:
-            try:
-                whitecontroller.get_move()
-                if board.is_checkmate():
-                    break
-                blackcontroller.get_move()
-                if board.is_checkmate():
-                    break
-            except ForfeitException as e:
-                print("Game forfeited")
-                if e.message == "white":
-                    blackcontroller.victory()
-                else:
-                    whitecontroller.victory()
-                return
-        board.get_winner()
-        if board.get_winner() == "white":
-            whitecontroller.victory()
-        else:
-            blackcontroller.victory()
+        self.play_local(whitecontroller,blackcontroller,board)
 
 
     def handle_bot_game(self):
@@ -149,22 +130,7 @@ class TerminalChessClientApplication:
                     self.handle_online_game()
                 case "0":
                     return
-
-    def load_game(self):
-        inp = input("Enter your game's filename: ")
-        try:
-            with open(inp,"rb") as f:
-                game_state = pickle.load(f)
-                board = game_state["board"]
-                logger = game_state["logger"]
-                color = game_state["current_turn"]
-            whitecontroller = Controller (MoveParser(),board,"white",logger)
-            blackcontroller = Controller (MoveParser(),board,"black",logger)
-            if color == "black":
-                blackcontroller.get_move()
-        except FileNotFoundError:
-            print("File not found")
-            return
+    def play_local(self,whitecontroller,blackcontroller,board):
         while True:
             try:
                 whitecontroller.get_move()
@@ -186,6 +152,38 @@ class TerminalChessClientApplication:
         else:
             blackcontroller.victory()
 
+    def load_game(self):
+        inp = input("Enter your game's filename: ")
+        try:
+            with open(inp,"r") as f:
+                f = f.read()
+                board = Board()
+                board.seed_starting_board()
+                parser,logger,color = MoveParser(),Logger(),"white"
+                for txt in f.split():
+                    if not Controller(parser,board,color,logger).proccess_input(txt):
+                        print(f"Save file broken at {txt}")
+                        return
+                    color = "black" if color == "white" else "white"
+                    if board.is_checkmate():
+                        print("Game is already over")
+                        return
+            whitecontroller = Controller (MoveParser(),board,"white",logger)
+            blackcontroller = Controller (MoveParser(),board,"black",logger)
+            if color == "black":
+                try:
+                    blackcontroller.get_move()
+                except ForfeitException as e:
+                    print("Game forfeited")
+                    if e.message == "white":
+                        blackcontroller.victory()
+                    else:
+                        whitecontroller.victory()
+                    return
+        except FileNotFoundError:
+            print("File not found")
+            return
+        self.play_local(whitecontroller,blackcontroller,board)
 
 if __name__ == "__main__":
     app = TerminalChessClientApplication()

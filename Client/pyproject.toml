@@ -3,5 +3,14 @@ name = "terminal-chess"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "pytest>=9.0.3",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
+    "websockets>=17.4",
+]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["test"]
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
 ]

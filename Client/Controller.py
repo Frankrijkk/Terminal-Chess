@@ -48,16 +48,12 @@ class Controller:
         match command.split():
             case ["quit"]:
                 exit()
-            case ["notation"]:
+            case ["save"]:
                 self.logger.to_file()
-            case ["notation",filename]:
+            case ["save",filename]:
                 self.logger.to_file(filename)
             case ["ff"]:
                 self.forfeit()
-            case ["save"]:
-                self.save()
-            case ["save",filename]:
-                self.save(filename)
             case ["moves"]:
                 print("Chess Notation:")
                 print("first choose a piece and then the destination")
@@ -79,10 +75,8 @@ class Controller:
                 print("Commands:")
                 print(":quit - Quit the game")
                 print(":ff - Forfeit the game")
-                print(":notation - Save the game notation to a file")
-                print(":notation [filename] - Save the game notation to a file with the specified filename")
-                print(":save - Save the game to a file that can be played from this point on")
-                print(":save [filename]- Save the game to a file with a specified filename that can be played from this point on")
+                print(":save - Save the game notation to a file")
+                print(":save [filename] - Save the game notation to a file with the specified filename")
                 print(":moves - shows a quick overview of chess notation")
                 print(":help - Show this help message")
     def get_move(self):
@@ -101,19 +95,6 @@ class Controller:
             self.logger.to_file()
         raise ForfeitException(self.color)
 
-    def save(self,filename:str|None=None):
-
-        if filename is None:
-            time = str(datetime.datetime.now().timestamp())
-            filename = "Game_" + time + ".pkl"
-        game_state = {
-            "board":self.board,
-            "logger":self.logger,
-            "current_turn":self.color,
-        }
-        with open("games/"+filename,"wb") as f:
-            pickle.dump(game_state,f)
-        print ("Game saved to games/"+filename)
 
 
 class ForfeitException(Exception):

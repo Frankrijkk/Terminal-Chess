@@ -13,7 +13,7 @@ class Logger:
         if filename is None:
             time = str(datetime.datetime.now().timestamp())
             filename = "notation_" + time + ".txt"
-        with open("notations/"+filename,"w") as f:
+        with open("games/"+filename,"w") as f:
             f.write(self.logstring)
             return
 

@@ -69,7 +69,7 @@ class Queen(Piece):
     def can_move(self,finito:tuple[int,int])->bool:
         difference = [b - a for a, b in zip(self.position, finito)]
 
-        return ((difference[0] == 0 and difference[1] != 0) or (difference[1] == 0 and difference[0] != 0)) or (abs(difference[0]) == abs(difference[1]))
+        return (((difference[0] == 0 and difference[1] != 0) or (difference[1] == 0 and difference[0] != 0)) or (abs(difference[0]) == abs(difference[1]))) and difference != [0,0]
 
 
     def is_piece(self) -> bool:
@@ -170,8 +170,10 @@ class Pawn(Piece):
 
     def can_attack(self,finito:tuple[int,int]) ->bool:
         difference = [b - a for a, b in zip(self.position, finito)]
-        return abs(difference[0]) == 1 and abs(difference[1]) == 1 or abs(difference[0]) == 1 and abs(difference[1]) == -1
-
+        if self.color == "white":
+            return (difference[0] == 1 and difference[1] == 1) or (difference[0] == 1 and difference[1] == -1)
+        else:
+            return (difference[0] == -1 and difference[1] == 1) or (difference[0] == -1 and difference[1] == -1)
     def __str__(self):
         return "P"
 
