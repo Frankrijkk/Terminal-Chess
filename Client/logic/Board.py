@@ -1,6 +1,6 @@
 from enum import Enum
 
-from MoveParser import Move
+from .MoveParser import Move
 from models.Pieces import *
 from models.Pieces import Piece
 

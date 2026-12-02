@@ -4,11 +4,13 @@ import random
 
 
 from fastapi import WebSocket, FastAPI, WebSocketDisconnect
-
-from Board import Board
-from Controller import Controller, ForfeitException
-from MoveParser import MoveParser, InvalidMove
-from logger import Logger
+from logic.Board import Board
+from logic.Controller import Controller, ForfeitException
+from logic.MoveParser import MoveParser, InvalidMove
+from logic.logger import Logger
+from .auth import authRouter
+from .rankings import rankingRouter
+from .Database import init_db
 
 
 class ConnectionManager:
@@ -103,7 +105,8 @@ class Game:
 manager = ConnectionManager()
 
 app = FastAPI()
-
+app.include_router(authRouter)
+app.include_router(rankingRouter)
 
 async def matchmaker():
     while True:
@@ -117,6 +120,7 @@ async def matchmaker():
 
 @app.on_event("startup")
 async def startup_event():
+    init_db()
     asyncio.create_task(matchmaker())
 
 
@@ -131,3 +135,8 @@ async def websocket_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         manager.inboxes[websocket].put_nowait("disconnect")
         manager.disconnect(websocket)
+
+@app.get("/healthcheck")
+async def healthcheck():
+    return {"status": "ok"}
+

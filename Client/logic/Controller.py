@@ -2,9 +2,9 @@ import datetime
 import pickle
 
 
-from Board import Board
-from MoveParser import MoveParser, Move, InvalidMove, Castle
-from logger import log_move, Logger
+from .Board import Board
+from .MoveParser import MoveParser, Move, InvalidMove, Castle
+from .logger import log_move, Logger
 
 
 class Controller:

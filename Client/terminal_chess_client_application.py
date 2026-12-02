@@ -1,12 +1,11 @@
-import functools
-import pickle
-
 from websockets.sync.client import connect
 
-from Board import Board
-from Controller import Controller, ForfeitException
-from MoveParser import MoveParser
-from logger import Logger
+from logic.Board import Board
+from logic.Controller import Controller, ForfeitException
+from logic.MoveParser import MoveParser
+from logic.logger import Logger
+import requests
+
 import websockets
 
 class TerminalChessClientApplication:
@@ -118,7 +117,7 @@ class TerminalChessClientApplication:
     def run(self):
         while True:
             print("Welcome to the terminal chess client application")
-            inp = input("What would you like to do?\n1.start a new local game\n2.Continue a game\n3.play with a bot(To be implemented)\n4.join a server game\n0.exit\n>")
+            inp = input("What would you like to do?\n1.start a new local game\n2.Continue a game\n3.play with a bot(To be implemented)\n4.connectto a server\n0.exit\n>")
             match inp:
                 case "1":
                     self.handle_local_game()
@@ -127,7 +126,7 @@ class TerminalChessClientApplication:
                 case "3":
                     self.handle_bot_game()
                 case "4":
-                    self.handle_online_game()
+                    self.handle_connect()
                 case "0":
                     return
     def play_local(self,whitecontroller,blackcontroller,board):
@@ -184,6 +183,32 @@ class TerminalChessClientApplication:
             print("File not found")
             return
         self.play_local(whitecontroller,blackcontroller,board)
+
+    def handle_login(self,ip_port):
+        username = input("enter your username: ")
+        password = input("enter your password: ")
+        body = {"username": username, "password": password}
+        res = requests.post("http://" + ip_port + "/login", json=body)
+        print(res.text)
+
+    def handle_connect(self):
+        ip_port = input("Enter the server's IP address and port in this format 'IP:PORT': ")
+        try:
+            res = requests.get("http://" + ip_port + "/healthcheck")
+        except requests.exceptions.ConnectionError:
+            print("Connection error")
+            return
+        if not res.status_code == 200 and not res.json()["status"] == "OK":
+            print("server doesn't exist or doesn't respond")
+        inp = input("What would you like to do?\n1. Login\n2. Register\n3. Exit\n>")
+        match inp:
+            case "1":
+                self.handle_login(ip_port)
+            case "2":
+                self.handle_register(ip_port)
+            case "3":
+                return
+
 
 if __name__ == "__main__":
     app = TerminalChessClientApplication()
