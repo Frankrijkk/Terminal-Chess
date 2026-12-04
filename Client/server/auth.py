@@ -54,7 +54,7 @@ async def login(login_data:LoginRequest,db:Session = Depends(get_db)):
     return AuthResponse(access_token=access_token,refresh_token=refresh_token,expires_in=int(ACCESS_TOKEN_EXPIRE_MINUTES))
 @authRouter.post("/logout")
 async def logout(refresh_request:RefreshRequest,db:Session=Depends(get_db)):
-    username = base64.b64decode(refresh_request.username.encode()).decode()
+    username = refresh_request.username
     refresh_token = refresh_request.refresh_token
     try:
         user:User|None = db.query(User).filter(User.username==username).first()
@@ -66,7 +66,7 @@ async def logout(refresh_request:RefreshRequest,db:Session=Depends(get_db)):
         if token_from_db is None:
             print(f"username {user.username} doesn't have a refresh token")
             raise HTTPException(status_code=401,detail="Refresh token not found")
-        if checkpw(refresh_token.strip().encode(),token_from_db.hashed_refresh_token.strip().encode()):
+        if checkpw(refresh_token.strip().encode(),token_from_db.token_hash.strip().encode()):
             print(f"succesfully deleted refresh token {refresh_token} for user {username}")
             db.delete(token_from_db)
             db.commit()
@@ -81,7 +81,7 @@ async def logout(refresh_request:RefreshRequest,db:Session=Depends(get_db)):
 
 @authRouter.post("/refresh",response_model=AuthResponse)
 async def refresh(refresh_request:RefreshRequest,db:Session=Depends(get_db)):
-    username = base64.b64decode(refresh_request.username.encode()).decode()
+    username = refresh_request.username
     refresh_token = refresh_request.refresh_token
     try:
         user:User|None = db.query(User).filter(User.username==username).first()
@@ -93,7 +93,7 @@ async def refresh(refresh_request:RefreshRequest,db:Session=Depends(get_db)):
         if token_from_db is None:
             print(f"username {user.username} doesn't have a refresh token")
             raise HTTPException(status_code=401,detail="Refresh token not found")
-        if checkpw(refresh_token.encode(),token_from_db.hashed_refresh_token.encode()):
+        if checkpw(refresh_token.encode(),token_from_db.token_hash.encode()):
             access_token:str=create_access_token(user_id=user.id,username=user.username)
             refresh_token=create_refresh_token(user_id=int(user.id),db=db)
             db.commit()
