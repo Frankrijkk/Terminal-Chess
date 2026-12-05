@@ -1,4 +1,4 @@
-from Board import Board, CanTakeStatus
+from logic.Board import Board, CanTakeStatus
 from models.Pieces import Piece, Pawn
 
 

@@ -2,6 +2,7 @@ import asyncio
 import queue
 import random
 import time
+from copy import deepcopy
 
 from fastapi import WebSocket, FastAPI, WebSocketDisconnect, Depends
 from fastapi.security import HTTPBearer
@@ -39,20 +40,22 @@ class ConnectionManager:
 
     def disconnect(self, websocket: WebSocket):
         self.active_connections.remove(websocket)
-        self.player_queue = [p for p in self.player_queue if p is not websocket]
+        self.player_queue = [p for p in self.player_queue if p .websocket is not websocket]
 
     async def send_personal_message(self, message: str, websocket: WebSocket):
-        await websocket.send_text(message)
-
+        try:
+            await websocket.send_text(message)
+        except (RuntimeError, WebSocketDisconnect):
+            pass
     async def broadcast(self, message: str):
         for connection in self.active_connections:
             await connection.send_text(message)
 
 
-def assign_points(player:Player,result:float,enemy:Player):  # result: 1 - win, 0.5 - draw, 0 - loss
+def assign_points(player:Player,result:float,enemyelo):  # result: 1 - win, 0.5 - draw, 0 - loss
     with SessionLocal() as db:
         K=32 # a factor to tweak to assign more/fewer points
-        E = 1/(1+10**((enemy.elo-player.elo)/400))
+        E = 1/(1+10**((enemyelo-player.elo)/400))
         new_elo = round(player.elo+K*(result-E))
         player.elo = new_elo
         user = db.query(User).filter(User.username==player.username).first()
@@ -98,14 +101,34 @@ class Game:
                 if (movestr.startswith(":")):
                     continue
                 if movestr == "disconnect" :
-                    await self.manager.send_personal_message(f"ff {turn}", players[notturn].websocket)
+                    cp = players[notturn].elo
+                    assign_points(players[notturn],1,players[turn].elo)
+                    assign_points(players[turn],0,cp)
+                    await self.manager.send_personal_message(f"ff {turn} {players[notturn].elo}", players[notturn].websocket)
                     return
+                if movestr == "DRAW?":
+                    await self.manager.send_personal_message("DRAW?", players[notturn].websocket)
+                    resp = await self.manager.inboxes[players[notturn].websocket].get()
+                    if resp =="DRAW":
+                        cp = self.player1.elo
+                        assign_points(self.player1,0.5,self.player2.elo)
+                        assign_points(self.player2,0.5,cp)
+                        await self.manager.send_personal_message("DRAWED " + str(self.player1.elo), self.player1.websocket)
+                        await self.manager.send_personal_message("DRAWED " + str(self.player2.elo), self.player2.websocket)
+                        return
+                    else:
+                        if resp=="disconnect":
+                            self.manager.inboxes[players[notturn].websocket].put_nowait(resp)
+                        await self.manager.send_personal_message("NODRAW", players[turn].websocket)
+
+                        continue
                 if controllers[turn].proccess_input(movestr):
                     if self.board.is_checkmate():
                         winner = players[self.board.get_winner()]
                         loser = self.player1 if self.player2==winner else self.player2
-                        assign_points(winner,1,loser)
-                        assign_points(loser,0,winner)
+                        cp = winner.elo
+                        assign_points(winner,1,loser.elo)
+                        assign_points(loser,0,cp)
                         await self.manager.send_personal_message("CHECKMATE " + self.board.get_winner()+" "+ str(players[notturn].elo), players[notturn].websocket)
                         await self.manager.send_personal_message("CHECKMATE " + self.board.get_winner()+" "+str(players[turn].elo), players[turn].websocket)
 
@@ -123,14 +146,15 @@ class Game:
             except InvalidMove as e:
                 await self.manager.send_personal_message(e.message, players[turn].websocket)
             except ForfeitException as e:
-                await self.manager.send_personal_message("ff" + e.message, players[turn].websocket)
-                await self.manager.send_personal_message("ff" + e.message, players[notturn].websocket)
+                loser = players[e.message]
+                winner = self.player1 if self.player2==loser else self.player2
+                cp = winner.elo
+                assign_points(winner,1,loser.elo)
+                assign_points(loser,0,cp)
+                await self.manager.send_personal_message("ff" + e.message+" " + str(winner.elo), winner.websocket)
+                await self.manager.send_personal_message("ff" + e.message + " " + str(loser.elo), loser.websocket)
                 return
-            except RuntimeError as e:
-                try:
-                    await self.manager.send_personal_message("ff white",  players[turn].websocket)
-                except:
-                    await self.manager.send_personal_message("ff black",  players[notturn].websocket)
+
 
 manager = ConnectionManager()
 
@@ -144,7 +168,7 @@ async def matchmaker():
             player1, player2 = random.sample(manager.player_queue,2)
             now = time.time_ns()//1000000
             elo_diff = abs(player1.elo-player2.elo)
-            if elo_diff < (now-player1.waiting_since)//100 and elo_diff < (now - player2.waiting_since)//100:
+            if player1.username != player2.username and elo_diff < (now-player1.waiting_since)//100 and elo_diff < (now - player2.waiting_since)//100:
                 manager.player_queue.remove(player1)
                 manager.player_queue.remove(player2)
                 game = Game(player1,player2,manager)
@@ -164,8 +188,9 @@ async def startup_event():
     asyncio.create_task(matchmaker())
 bearer = HTTPBearer()
 @app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket,username:str = Depends(get_current_user),db = Depends(get_db)):
+async def websocket_endpoint(websocket: WebSocket,username:str = Depends(get_current_user),db:Session = Depends(get_db)):
     user = db.query(User).filter(User.username==username).first()
+    db.close()
     await manager.connect(websocket,user)
 
     try:

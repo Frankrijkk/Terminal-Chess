@@ -1,4 +1,4 @@
-from MoveParser import MoveParser, Move, InvalidMove, Castle
+from logic.MoveParser import MoveParser, Move, InvalidMove, Castle
 from models.Pieces import Pawn, Queen, Knight, Rook, Bishop
 
 

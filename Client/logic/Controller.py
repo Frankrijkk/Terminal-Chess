@@ -54,6 +54,8 @@ class Controller:
                 self.logger.to_file(filename)
             case ["ff"]:
                 self.forfeit()
+            case ["draw"]:
+                raise DrawException(self.color)
             case ["moves"]:
                 print("Chess Notation:")
                 print("first choose a piece and then the destination")
@@ -74,6 +76,7 @@ class Controller:
             case ["help"]:
                 print("Commands:")
                 print(":quit - Quit the game")
+                print(":draw - ask for a draw")
                 print(":ff - Forfeit the game")
                 print(":save - Save the game notation to a file")
                 print(":save [filename] - Save the game notation to a file with the specified filename")
@@ -98,6 +101,11 @@ class Controller:
 
 
 class ForfeitException(Exception):
+    def __init__(self,message:str):
+        self.message = message
+        super().__init__(self.message)
+
+class DrawException(Exception):
     def __init__(self,message:str):
         self.message = message
         super().__init__(self.message)

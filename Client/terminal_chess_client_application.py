@@ -1,7 +1,7 @@
 from websockets.sync.client import connect
 
 from logic.Board import Board
-from logic.Controller import Controller, ForfeitException
+from logic.Controller import Controller, ForfeitException, DrawException
 from logic.MoveParser import MoveParser
 from logic.logger import Logger
 import requests
@@ -42,8 +42,9 @@ class TerminalChessClientApplication:
 
                     print("Searching for a game...")
                     data = websocket.recv()
-                    if data == "FOUND":
+                    if data.startswith("FOUND"):
                         print("Found Game!! Joining...")
+                        print(f"playing against {data.split(" ")[1]}, {data.split(" ")[2]}elo")
                     data = websocket.recv()
                     if data == "WHITE":
                         print("Youre white")
@@ -66,11 +67,22 @@ class TerminalChessClientApplication:
                                 print(board.get_board_string("black"))
                                 print("WHITE's Turn...")
                                 move = websocket.recv()
+                                while move == "DRAW?":
+                                    if input("Enemy is offering a draw (y/n)") == "y":
+                                        websocket.send("DRAW")
+                                        msg = websocket.recv()
+                                        print("Game over\nDRAW")
+                                        print("Your new elo:" + msg.split(" ")[1])
+                                        return
+                                    websocket.send("NODRAW")
+                                    move = websocket.recv()
                                 if move.startswith("ff"):
                                     print("Game forfeited")
                                     print(move.split(" ")[1] + " lost")
                                     print("You won")
+                                    print("Your new elo:" + str(move.split(" ")[2]))
                                     return
+
                                 enemy.proccess_input(move)
                             except ForfeitException as e:
                                 websocket.send("ff")
@@ -94,6 +106,16 @@ class TerminalChessClientApplication:
                                     return
 
                                 enemymove = websocket.recv()
+                                while enemymove == "DRAW?":
+                                    if input("Enemy is offering a draw (y/n)") == "y":
+                                        websocket.send("DRAW")
+                                        msg = websocket.recv()
+                                        print("Game over\nDRAW")
+                                        print("Your new elo:" + msg.split(" ")[1])
+                                        return
+                                    websocket.send("NODRAW")
+                                    enemymove = websocket.recv()
+
                                 print(enemymove)
                                 if enemymove.startswith("CHECKMATE"):
                                     print("Game over")
@@ -106,8 +128,26 @@ class TerminalChessClientApplication:
                                     print("You won")
                                     print("Your new elo:" + str(enemymove.split(" ")[2]))
                                     return
+
+                                elif enemymove.startswith("DRAWED"):
+                                    #kochampookie
+                                    print("Game over")
+                                    print("DRAW")
+                                    print("Your new elo:" + str(enemymove.split(" ")[1]))
+                                    return
+
                                 enemy.proccess_input(enemymove)
 
+                            except DrawException as e:
+                                websocket.send("DRAW?")
+                                resp = websocket.recv()
+                                if resp.startswith("DRAWED"):
+                                    print("Game over")
+                                    print("DRAW")
+                                    print("Your new elo:" + str(resp.split(" ")[1]))
+                                    return
+                                else:
+                                    continue
                             except ForfeitException as e:
                                 print("Game forfeited")
                                 websocket.send("ff")
@@ -119,6 +159,9 @@ class TerminalChessClientApplication:
             except websockets.exceptions.InvalidStatus as e:
                 refresh = requests.post("http://" + ip_port + "/refresh",
                                         json={"username": User.username, "refresh_token": User.refresh_token})
+                if refresh.status_code != 200:
+                    print("Session expired, log in again")
+                    return
                 User.refresh_token = refresh.json()["refresh_token"]
                 User.access_token = refresh.json()["access_token"]
 
@@ -143,32 +186,31 @@ class TerminalChessClientApplication:
                     self.handle_connect()
                 case "0":
                     return
-    def play_local(self,whitecontroller,blackcontroller,board):
+    def play_local(self,whitecontroller,blackcontroller,board,turn="white"):
+        controllers = {"white": whitecontroller, "black": blackcontroller}
         while True:
+            other = "black" if turn == "white" else "white"
             try:
-                whitecontroller.get_move()
-                if board.is_checkmate():
-                    break
-                blackcontroller.get_move()
-                if board.is_checkmate():
-                    break
+                controllers[turn].get_move()
             except ForfeitException as e:
                 print("Game forfeited")
-                if e.message == "white":
-                    blackcontroller.victory()
-                else:
-                    whitecontroller.victory()
+                controllers[other].victory()
                 return
+            except DrawException as e:
+                if input(f"{turn} is offering a draw (y/n) ").lower() == "y":
+                    print("Game over\nDraw")
+                    return
+                continue
+            if board.is_checkmate():
+                controllers[board.get_winner()].victory()
+                return
+            turn = other
         board.get_winner()
-        if board.get_winner() == "white":
-            whitecontroller.victory()
-        else:
-            blackcontroller.victory()
 
     def load_game(self):
         inp = input("Enter your game's filename: ")
         try:
-            with open(inp,"r") as f:
+            with open("games/"+inp,"r") as f:
                 f = f.read()
                 board = Board()
                 board.seed_starting_board()
@@ -183,20 +225,11 @@ class TerminalChessClientApplication:
                         return
             whitecontroller = Controller (MoveParser(),board,"white",logger)
             blackcontroller = Controller (MoveParser(),board,"black",logger)
-            if color == "black":
-                try:
-                    blackcontroller.get_move()
-                except ForfeitException as e:
-                    print("Game forfeited")
-                    if e.message == "white":
-                        blackcontroller.victory()
-                    else:
-                        whitecontroller.victory()
-                    return
+
         except FileNotFoundError:
             print("File not found")
             return
-        self.play_local(whitecontroller,blackcontroller,board)
+        self.play_local(whitecontroller,blackcontroller,board,color)
 
     def handle_login(self,ip_port):
         username = input("enter your username: ")
@@ -208,7 +241,6 @@ class TerminalChessClientApplication:
             return
         access_token = res.json()["access_token"]
         refresh_token = res.json()["refresh_token"]
-        print(access_token,"\n",refresh_token)
         User.username = username
         User.access_token = access_token
         User.refresh_token = refresh_token
@@ -222,8 +254,8 @@ class TerminalChessClientApplication:
             body = {"username": username, "password": password}
 
             response = requests.post("http://" + ip_port + "/register", json=body)
-            if response.status_code == 400:
-                print(response.json["detail"],"try again")
+            if response.status_code in (400,422):
+                print(response.json()["detail"],"try again")
             if response.status_code == 200:
                 print("Succesfully registered, log in now",200)
                 break
@@ -276,12 +308,16 @@ class TerminalChessClientApplication:
         response = requests.get(uri,headers={"Authorization":cookie})
         if response.status_code == 401:
             refresh = requests.post("http://"+ip_port + "/refresh", json={"username": User.username, "refresh_token":User.refresh_token })
+            if refresh.status_code != 200:
+                print("Session expired, log in again")
+                return
+
             User.refresh_token = refresh.json()["refresh_token"]
             User.access_token = refresh.json()["access_token"]
             cookie = "Bearer " + User.access_token
             response = requests.get(uri, headers={"Authorization":cookie})
             if not response.status_code == 200:
-                print("error, try again")
+                print("Error, Try again")
                 return
         print(response.json())
 

@@ -210,7 +210,7 @@ class Board:
         line = self.back_rank(color)
         rook = self.board[line][7 if is_king_side else 0]
         king = self.board[line][4]
-        return ((isinstance(king,King)) and not king.has_moved) and (isinstance(rook,Rook) and not rook.has_moved)
+        return ((isinstance(king,King)) and not king.has_moved) and (isinstance(rook,Rook) and rook.color == color and not rook.has_moved)
 
     def get_board_string(self,color:str):
         # ANSI Color Codes
@@ -235,7 +235,7 @@ class Board:
                 piece = self.board[rank_idx][file_idx]
                 piece_char = str(piece).upper() if piece.color == "white" else str(piece).lower() if piece.color=="black"else "."
                 symbol = pieces.get(piece_char, " ")
-                if (rank_idx + file_idx) % 2 == 0:
+                if (rank_idx + file_idx) % 2 == 1:
                     bg_color = BG_LIGHT
                 else:
                     bg_color = BG_DARK

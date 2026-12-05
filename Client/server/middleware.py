@@ -31,7 +31,6 @@ def create_refresh_token(user_id:int,db:Session):
     try:
         db.commit()
         db.refresh(refresh_token)
-        print(f"succesfully added refresh token({refresh_token_bytes.decode()}) for user {user_id}")
     except Exception as e:
         print(e)
         db.rollback()

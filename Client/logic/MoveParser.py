@@ -70,7 +70,8 @@ class MoveParser:
             raise InvalidMove(f"Invalid pawn Capture - must include starting file")
         if promotes_to and not isinstance(piece,Pawn):
             raise InvalidMove("Invalid promotion, only pawns can promote")
-
+        if  promotes_to and not pos_after[0] in [0,7]:
+            raise InvalidMove("Invalid promotion, pawns can only promote on the last rank")
         if isinstance(piece,Pawn):
             dest_rank = pos_after[0]
             if dest_rank in [0,7] and not promotes_to:

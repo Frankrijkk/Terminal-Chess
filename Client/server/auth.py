@@ -6,7 +6,7 @@ from bcrypt import hashpw,gensalt,checkpw
 from .middleware import create_access_token, create_refresh_token
 from .Database  import get_db,User,RefreshToken
 import base64
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from dotenv import load_dotenv
 import os
 authRouter = APIRouter()
@@ -18,6 +18,13 @@ class LoginRequest(BaseModel):
     username:str
     password:str = Field(min_length=1,max_length=70)
 
+    @field_validator("password")
+    @classmethod
+    def fits_bcrypt(cls, value):
+        if len(value.encode()) > 72:
+            raise ValueError("Password is too long")
+        return value
+
 class AuthResponse(BaseModel):
     access_token: str
     refresh_token: str
@@ -25,6 +32,7 @@ class AuthResponse(BaseModel):
 class RefreshRequest(BaseModel):
     username:str
     refresh_token:str
+
 
 @authRouter.post("/register")
 async def register(login_data:LoginRequest,db:Session = Depends(get_db)):
@@ -67,11 +75,11 @@ async def logout(refresh_request:RefreshRequest,db:Session=Depends(get_db)):
             print(f"username {user.username} doesn't have a refresh token")
             raise HTTPException(status_code=401,detail="Refresh token not found")
         if checkpw(refresh_token.strip().encode(),token_from_db.token_hash.strip().encode()):
-            print(f"succesfully deleted refresh token {refresh_token} for user {username}")
+            #print(f"succesfully deleted refresh token {refresh_token} for user {username}")
             db.delete(token_from_db)
             db.commit()
         else:
-            print(f"incorrect refresh token({refresh_token}.) for user {user.username}")
+            #print(f"incorrect refresh token({refresh_token}.) for user {user.username}")
             raise HTTPException(status_code=401, detail="Refresh token not found")
     except HTTPException as e:
         raise e
@@ -106,3 +114,5 @@ async def refresh(refresh_request:RefreshRequest,db:Session=Depends(get_db)):
     except Exception as e:
         print(e)
         raise HTTPException(status_code=400,detail="Couldnt create refresh token")
+
+

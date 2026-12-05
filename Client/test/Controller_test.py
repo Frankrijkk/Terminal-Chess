@@ -1,7 +1,7 @@
-from Board import Board
-from Controller import Controller
-from MoveParser import MoveParser
-from logger import Logger
+from logic.Board import Board
+from logic.Controller import Controller
+from logic.MoveParser import MoveParser
+from logic.logger import Logger
 from models.Pieces import Knight
 
 
