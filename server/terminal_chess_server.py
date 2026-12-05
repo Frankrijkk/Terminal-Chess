@@ -2,7 +2,6 @@ import asyncio
 import queue
 import random
 import time
-from copy import deepcopy
 
 from fastapi import WebSocket, FastAPI, WebSocketDisconnect, Depends
 from fastapi.security import HTTPBearer
